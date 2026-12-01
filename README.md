@@ -105,6 +105,7 @@ For each device the integration creates:
 | **Media player** (`<name>`) | Power, volume, mute, transport, source select, now-playing with album art. |
 | **Remote** (`<name> Remote`) | Transport, power on/off, TV shortcut as simple commands for Activities. |
 | **Select** (`<name> Source`) | Pick the active input/source. |
+| **Numbers** (`<name> Bass`, `Treble`, ...) | Bass, treble, center, subwoofer, surround and height levels as sliders on devices that expose them; appear after the first connection and a restart of the integration (requires Remote firmware 2.14.0 or newer). |
 | **Sensors** (`<name> Now Playing`, `<name> Battery`) | Now-playing text; battery only on portables. |
 
 ## Troubleshooting

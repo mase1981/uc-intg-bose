@@ -7,7 +7,7 @@ credential pattern used across the other account-based integrations (e.g. HEOS).
 Cached tokens are also stored to avoid a full cloud login on each reconnect.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -26,6 +26,7 @@ class BoseConfig:
     refresh_token: str = ""
     azure_refresh_token: str = ""
     bose_person_id: str = ""
+    audio_settings: dict = field(default_factory=dict)
 
 
 from ucapi_framework import BaseConfigManager  # noqa: E402

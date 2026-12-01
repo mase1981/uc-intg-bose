@@ -16,6 +16,7 @@ from ucapi_framework import ExternalClientDevice
 from uc_intg_bose import client as bose_client
 from uc_intg_bose.config import BoseConfig
 from uc_intg_bose.const import (
+    AUDIO_SETTINGS,
     PLAY_STATUS_MAP,
     RES_NOW_PLAYING,
     RES_POWER,
@@ -34,7 +35,14 @@ class BoseDevice(ExternalClientDevice):
     """One Bose Music-line speaker/soundbar."""
 
     def __init__(self, device_config: BoseConfig, **kwargs: Any) -> None:
-        super().__init__(device_config, watchdog_interval=30, reconnect_delay=5, **kwargs)
+        super().__init__(
+            device_config,
+            watchdog_interval=30,
+            reconnect_delay=5,
+            reconnect_max_delay=300,
+            max_reconnect_attempts=0,
+            **kwargs,
+        )
         self._device_config = device_config
         self._connect_lock: asyncio.Lock = asyncio.Lock()
         self._receiver_id: int | None = None
@@ -46,6 +54,7 @@ class BoseDevice(ExternalClientDevice):
         self._system: dict[str, Any] = {}
         self._battery: dict[str, Any] = {}
         self._has_battery: bool = False
+        self._audio: dict[str, int] = {}
 
     # -- identity ------------------------------------------------------
     @property
@@ -141,6 +150,9 @@ class BoseDevice(ExternalClientDevice):
     def model(self) -> str:
         return self._system.get("productName", "")
 
+    def audio_value(self, option: str) -> int | None:
+        return self._audio.get(option)
+
     def _source_lookup(self, display: str) -> tuple[str, str] | None:
         for s in self._sources:
             if display.lower() in (s["display_name"].lower(), s["source"].lower()):
@@ -234,6 +246,8 @@ class BoseDevice(ExternalClientDevice):
             except Exception:  # pylint: disable=broad-exception-caught
                 self._has_battery = False
 
+        await self._seed_audio_settings()
+
         # Persist the real name + battery capability learned at runtime (setup
         # uses an IP placeholder and cannot detect battery). Applies on the next
         # restart: correct name shown, battery sensor created for portables.
@@ -245,6 +259,28 @@ class BoseDevice(ExternalClientDevice):
             updates["has_battery"] = True
         if updates:
             self.update_config(**updates)
+
+    async def _seed_audio_settings(self) -> None:
+        ranges: dict[str, dict[str, int]] = {}
+        for option in AUDIO_SETTINGS:
+            try:
+                if not self._client.has_capability(f"/audio/{option}"):
+                    continue
+                setting = await self._client.get_audio_setting(option)
+                props = setting.get("properties") or {}
+                value = setting.get("value")
+                if value is None or "min" not in props or "max" not in props:
+                    continue
+                self._audio[option] = int(value)
+                ranges[option] = {
+                    "min": int(props["min"]),
+                    "max": int(props["max"]),
+                    "step": int(props.get("step") or 1),
+                }
+            except Exception as err:  # pylint: disable=broad-exception-caught
+                _LOG.debug("[%s] Audio setting %s unavailable: %s", self.log_id, option, err)
+        if ranges and ranges != self._device_config.audio_settings:
+            self.update_config(audio_settings=ranges)
 
     def _on_message(self, message: Any) -> None:
         """Sync NOTIFY callback from pybose's receiver loop (runs on our loop)."""
@@ -268,6 +304,11 @@ class BoseDevice(ExternalClientDevice):
             self.push_update()
 
     # -- commands ------------------------------------------------------
+    async def set_audio_setting(self, option: str, value: int) -> None:
+        await self._client.set_audio_setting(option, int(value))
+        self._audio[option] = int(value)
+        self.push_update()
+
     async def power_on(self) -> None:
         await self._client.set_power_state(True)
 

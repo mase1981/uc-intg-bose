@@ -14,6 +14,15 @@ RES_POWER = "/system/power/control"
 
 VOLUME_STEP = 5
 
+AUDIO_SETTINGS = {
+    "bass": "Bass",
+    "treble": "Treble",
+    "center": "Center",
+    "subwooferGain": "Subwoofer",
+    "surround": "Surround",
+    "height": "Height",
+}
+
 # now_playing state.status -> integration state
 PLAY_STATUS_MAP = {
     "PLAY": STATE_PLAYING,

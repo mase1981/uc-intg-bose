@@ -1,5 +1,6 @@
 """Bose remote entity (transport, power, TV shortcut) for activities."""
 
+import asyncio
 import logging
 from typing import Any
 
@@ -77,6 +78,19 @@ class BoseRemote(RemoteEntity):
                 return StatusCodes.OK
             if cmd_id == remote.Commands.TOGGLE:
                 await self._device.toggle_power()
+                return StatusCodes.OK
+            if cmd_id == remote.Commands.SEND_CMD_SEQUENCE:
+                sequence = (params or {}).get("sequence", [])
+                if isinstance(sequence, str):
+                    sequence = sequence.split(",")
+                delay = int((params or {}).get("delay", 0) or 0) / 1000
+                commands = [str(c).strip() for c in sequence if str(c).strip()]
+                for index, command in enumerate(commands):
+                    status = await self._run(command)
+                    if status != StatusCodes.OK:
+                        return status
+                    if delay and index < len(commands) - 1:
+                        await asyncio.sleep(delay)
                 return StatusCodes.OK
             if cmd_id != remote.Commands.SEND_CMD:
                 return StatusCodes.NOT_IMPLEMENTED
